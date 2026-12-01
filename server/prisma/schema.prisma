@@ -1,0 +1,253 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum SkillSource {
+  SELF_REPORTED
+  VERIFIED
+}
+
+enum SkillPriority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum DifficultyLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum GenerationMode {
+  GEMINI_AI
+  RULE_BASED
+  SEEDED
+}
+
+enum ProgressEventType {
+  PROFILE_UPDATED
+  ROLE_SELECTED
+  SKILL_UPDATED
+  ASSESSMENT_COMPLETED
+  ROADMAP_GENERATED
+  ROADMAP_ITEM_COMPLETED
+}
+
+model User {
+  id                     String                  @id @default(cuid())
+  email                  String                  @unique
+  passwordHash           String
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  profile                Profile?
+  skills                 UserSkill[]
+  assessments            Assessment[]
+  roadmaps               LearningRoadmap[]
+  projectRecommendations ProjectRecommendation[]
+  progressHistory        ProgressHistory[]
+
+  @@map("users")
+}
+
+model CareerRole {
+  id                     String                  @id @default(cuid())
+  slug                   String                  @unique
+  title                  String
+  subtitle               String
+  description            String                  @db.Text
+  category               String
+  estimatedTimeline      String
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  profiles               Profile[]
+  roleSkills             RoleSkill[]
+  roadmaps               LearningRoadmap[]
+  projectRecommendations ProjectRecommendation[]
+  learningResources      LearningResource[]
+  progressHistory        ProgressHistory[]
+
+  @@map("career_roles")
+}
+
+model Profile {
+  id                  String      @id @default(cuid())
+  userId              String      @unique
+  fullName            String
+  education           String      @default("")
+  graduationYear      Int?
+  certifications      Json
+  projects            Json
+  careerInterests     Json
+  onboardingCompleted Boolean     @default(false)
+  selectedRoleId      String?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  selectedRole        CareerRole? @relation(fields: [selectedRoleId], references: [id], onDelete: SetNull)
+
+  @@index([selectedRoleId])
+  @@map("profiles")
+}
+
+model RoleSkill {
+  id                  String        @id @default(cuid())
+  roleId              String
+  skillName           String
+  skillSlug           String
+  category            String
+  requiredProficiency Int
+  weight              Int
+  priority            SkillPriority
+  rationale           String        @db.Text
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  role                CareerRole    @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, skillSlug])
+  @@index([roleId])
+  @@map("role_skills")
+}
+
+model UserSkill {
+  id          String      @id @default(cuid())
+  userId      String
+  skillName   String
+  skillSlug   String
+  category    String      @default("Technical")
+  proficiency Int         @default(0)
+  source      SkillSource @default(SELF_REPORTED)
+  verifiedAt  DateTime?
+  notes       String?     @db.Text
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillSlug])
+  @@index([userId])
+  @@map("user_skills")
+}
+
+model Assessment {
+  id                  String      @id @default(cuid())
+  userId              String
+  roleId              String?
+  skillName           String
+  skillSlug           String
+  scorePercent        Int
+  correctCount        Int
+  totalQuestions      Int
+  awardedProficiency  Int
+  passed              Boolean
+  answers             Json
+  completedAt         DateTime    @default(now())
+  createdAt           DateTime    @default(now())
+  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, skillSlug])
+  @@map("assessments")
+}
+
+model LearningRoadmap {
+  id                    String         @id @default(cuid())
+  userId                String
+  roleId                String
+  title                 String
+  summary               String         @db.Text
+  generationMode        GenerationMode
+  readinessAtGeneration Float
+  gapSnapshot           Json
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  user                  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role                  CareerRole     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  items                 RoadmapItem[]
+
+  @@index([userId, roleId])
+  @@map("learning_roadmaps")
+}
+
+model RoadmapItem {
+  id                 String          @id @default(cuid())
+  roadmapId          String
+  phaseNumber        Int
+  phaseTitle         String
+  topic              String
+  targetSkill        String
+  learningObjective  String          @db.Text
+  estimatedDuration  String
+  priority           SkillPriority
+  practicalExercises Json
+  isCompleted        Boolean         @default(false)
+  completedAt        DateTime?
+  orderIndex         Int
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  roadmap            LearningRoadmap @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+
+  @@index([roadmapId, orderIndex])
+  @@map("roadmap_items")
+}
+
+model ProjectRecommendation {
+  id                String          @id @default(cuid())
+  userId            String?
+  roleId            String
+  title             String
+  description       String          @db.Text
+  skillsCovered     Json
+  difficulty        DifficultyLevel
+  estimatedDuration String
+  mainFeatures      Json
+  source            GenerationMode  @default(SEEDED)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  user              User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role              CareerRole      @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@index([roleId])
+  @@index([userId, roleId])
+  @@map("project_recommendations")
+}
+
+model LearningResource {
+  id         String          @id @default(cuid())
+  roleId     String?
+  topic      String
+  skillSlug  String
+  title      String
+  platform   String
+  difficulty DifficultyLevel
+  url        String          @db.VarChar(500)
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  role       CareerRole?     @relation(fields: [roleId], references: [id], onDelete: SetNull)
+
+  @@index([roleId])
+  @@index([skillSlug])
+  @@map("learning_resources")
+}
+
+model ProgressHistory {
+  id                  String            @id @default(cuid())
+  userId              String
+  roleId              String?
+  eventType           ProgressEventType
+  description         String
+  readinessScore      Float
+  skillCoverage       Float
+  completedItemsCount Int               @default(0)
+  metadata            Json?
+  recordedAt          DateTime          @default(now())
+  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role                CareerRole?       @relation(fields: [roleId], references: [id], onDelete: SetNull)
+
+  @@index([userId, recordedAt])
+  @@map("progress_history")
+}

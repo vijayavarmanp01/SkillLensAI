@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+
+# Environment variables (keep *.env.example templates)
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Build & compilation outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Test & coverage outputs
+coverage/
+playwright-report/
+test-results/
+
+# Logs & temporary files
+*.log
+logs/
+tmp/
+.DS_Store
+Thumbs.db
+
+# Local database files
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE-specific temporary files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Unrelated legacy project (preserved locally, excluded from SkillLensAI repo)
+Demo1/
+Demo1.zip
